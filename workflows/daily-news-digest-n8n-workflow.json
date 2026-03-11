@@ -1,0 +1,1452 @@
+{
+  "name": "Daily News Digest — Tax & Migration",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b9d34dbb-a55b-42f1-ad0d-38d4a5716d8f",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.bundesfinanzministerium.de/SiteGlobals/Functions/RSSFeed/DE/Steuern/RSSSteuern.xml",
+        "options": {}
+      },
+      "id": "e45c33a9-deaa-4fb3-babd-65c1933b0f26",
+      "name": "RSS BMF Tax",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        768,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'BMF Germany (Tax)'\n  }\n}));\n"
+      },
+      "id": "e43e9a42-75a5-4f88-b771-c771d692ea4b",
+      "name": "Tag Source BMF Tax",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.bundesfinanzministerium.de/SiteGlobals/Functions/RSSFeed/DE/Aktuelles/RSSAktuelles.xml",
+        "options": {}
+      },
+      "id": "229a4408-027f-46e4-b48c-8f401374f8fa",
+      "name": "RSS BMF International",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        768,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'BMF Germany (News)'\n  }\n}));\n"
+      },
+      "id": "0b748f7b-79fd-48ac-8c76-402c984b01f6",
+      "name": "Tag Source BMF International",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.offshorecitizen.net/feed/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; RSS Reader)"
+            },
+            {
+              "name": "Accept",
+              "value": "application/rss+xml, application/xml, text/xml, */*"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "2aee6e73-a242-45fb-8185-be1becbe8ff1",
+      "name": "RSS Nomad Capitalist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = [];\ntry {\n  const raw = $input.first().json;\n  // If it's already parsed RSS items array\n  if (Array.isArray(raw)) {\n    for (const item of raw) {\n      items.push({ json: {\n        title:       item.title || '',\n        description: item.contentSnippet || item.description || item.content || '',\n        link:        item.link || item.guid || '',\n        pubDate:     item.pubDate || item.isoDate || '',\n        isoDate:     item.isoDate || item.pubDate || '',\n        source_name: 'Offshore Citizen'\n      }});\n    }\n  }\n  // If it's raw XML string in data field\n  else if (raw.data || raw.body) {\n    const xmlStr = raw.data || raw.body || '';\n    // Simple regex-based XML parser for RSS items\n    const itemMatches = xmlStr.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi);\n    for (const match of itemMatches) {\n      const itemXml = match[1];\n      const getTag = (tag) => {\n        const m = itemXml.match(new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`, 'i'));\n        return m ? m[1].trim() : '';\n      };\n      const title   = getTag('title');\n      const link    = getTag('link') || getTag('guid');\n      const pubDate = getTag('pubDate');\n      const desc    = getTag('description') || getTag('content:encoded') || '';\n      if (!title && !link) continue;\n      items.push({ json: {\n        title,\n        description: desc.replace(/<[^>]+>/g, '').substring(0, 500),\n        link,\n        pubDate,\n        isoDate:     pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),\n        source_name: 'Offshore Citizen'\n      }});\n    }\n  }\n} catch(e) {\n  console.error('Offshore Citizen parse error:', e.message);\n}\nreturn items.length ? items : [{ json: { _empty: true, source_name: 'Offshore Citizen' } }];\n"
+      },
+      "id": "2ef68060-65a7-47a1-a328-622bc8d63d8b",
+      "name": "Tag Source Nomad Capitalist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.sovereignman.com/feed/",
+        "options": {}
+      },
+      "id": "63093098-a373-4a54-a984-5af26a0538cf",
+      "name": "RSS Sovereign Man",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'Sovereign Man'\n  }\n}));\n"
+      },
+      "id": "8c220ed4-e2f2-415b-a39f-d752e3059e04",
+      "name": "Tag Source Sovereign Man",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.expatnetwork.com/feed/",
+        "options": {}
+      },
+      "id": "2a766722-7c7d-4b62-9d73-06b5689350b6",
+      "name": "RSS iAmExpat",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        1888,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'Expat Network'\n  }\n}));\n"
+      },
+      "id": "7fd062fb-34a3-4f30-bca0-b70606ac8137",
+      "name": "Tag Source iAmExpat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://imidaily.com/feed/",
+        "options": {}
+      },
+      "id": "5d680cb6-14d8-4998-b3dc-ba43813ae969",
+      "name": "RSS IMI Daily",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        2112,
+        1312
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'IMI Daily'\n  }\n}));\n"
+      },
+      "id": "80e438d6-3256-4fb9-bf46-2b821a967bbb",
+      "name": "Tag Source IMI Daily",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        1312
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.expat-news.com/feed/",
+        "options": {}
+      },
+      "id": "05943214-3820-4af1-a238-32ccff8c84b1",
+      "name": "RSS Expat News",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        2336,
+        1504
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'Expat News'\n  }\n}));\n"
+      },
+      "id": "93c90e09-1844-4917-8898-af60c96d2365",
+      "name": "Tag Source Expat News",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        1504
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e9028cc9-b707-4a43-a85a-9130ea3291b8",
+      "name": "Merge RSS 1-2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1216,
+        464
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4c619968-e264-4353-9d73-069b3cf0ed4c",
+      "name": "Merge RSS Acc 2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1888,
+        368
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "78b0a787-35e7-49a2-b0a2-f2d92383d1e5",
+      "name": "Merge RSS Acc 3",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2112,
+        464
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f61d3583-0185-4ca0-9c06-cc175b7b6406",
+      "name": "Merge RSS Acc 4",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2336,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6069c544-c129-4c23-aa40-815c0054331a",
+      "name": "Merge RSS Acc 5",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2560,
+        656
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "24da46f8-39f8-4824-8845-6904d7101772",
+      "name": "Merge RSS Acc 6",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2784,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0",
+          "mode": "list",
+          "cachedResultName": "youtube_keywords",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1767690988,
+          "mode": "list",
+          "cachedResultName": "Keywords",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0/edit#gid=1767690988"
+        },
+        "options": {}
+      },
+      "id": "4fa12d87-f311-4a30-b96d-02f57d8e5924",
+      "name": "Google Sheets Keywords",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2336,
+        1696
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZcaZhfgsbjPA5m7b",
+          "name": "Google Sheets account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://rss.orf.at/news.xml",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "e647ab7a-93c7-4b2b-a064-865e2e5c9f99",
+      "name": "HTTP BMF Austria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        1888
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = [];\ntry {\n  const raw = $input.first().json;\n  // ORF returns parsed RSS items directly\n  const arr = Array.isArray(raw) ? raw : (raw.items || raw.channel?.item || [raw]);\n  const list = Array.isArray(arr) ? arr : [arr];\n  for (const item of list) {\n    const t = item.title || item.name || '';\n    const l = item.link || item.guid || item.url || '';\n    if (!t && !l) continue;\n    items.push({ json: {\n      title:       t,\n      description: item.description || item.contentSnippet || item.content || '',\n      link:        l,\n      pubDate:     item.pubDate || item.isoDate || item['dc:date'] || new Date().toISOString(),\n      isoDate:     item.isoDate || item.pubDate || new Date().toISOString(),\n      source_name: 'ORF Austria News'\n    }});\n  }\n} catch(e) {\n  console.error('ORF Austria parse error:', e.message);\n}\nreturn items.length ? items : [{ json: { _empty: true, source_name: 'ORF Austria News' } }];\n"
+      },
+      "id": "98ed34f2-fcd0-42e6-aae4-8fede55686a1",
+      "name": "Code Tag BMF Austria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3008,
+        1888
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.newsd.admin.ch/newsd/feeds/rss?lang=en&org-nr=1060",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "f326230e-59fc-48a1-8e9f-96dc0aa4264f",
+      "name": "HTTP Swiss EFD",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        2080
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Swiss Federal Tax Admin RSS XML\nconst items = [];\ntry {\n  const raw = $input.first().json;\n  const xmlStr = typeof raw === 'string' ? raw : (raw.data || raw.body || JSON.stringify(raw));\n  \n  // If it's already parsed by n8n HTTP node\n  if (raw.items && Array.isArray(raw.items)) {\n    for (const item of raw.items) {\n      items.push({ json: {\n        title: item.title || '',\n        description: (item.description || '').replace(/<[^>]+>/g, '').substring(0, 500),\n        link: item.link || item.guid || '',\n        pubDate: item.pubDate || '',\n        isoDate: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),\n      }});\n    }\n  } else {\n    // Parse XML manually\n    const str = String(xmlStr);\n    const itemMatches = [...str.matchAll(/<item[^>]*>([\\s\\S]*?)<\\/item>/gi)];\n    for (const match of itemMatches) {\n      const xml = match[1];\n      const getTag = (tag) => {\n        const m = xml.match(new RegExp('<' + tag + '[^>]*>(?:<!\\\\[CDATA\\\\[)?([\\\\s\\\\S]*?)(?:\\\\]\\\\]>)?</' + tag + '>', 'i'));\n        return m ? m[1].trim() : '';\n      };\n      const title = getTag('title');\n      const link = getTag('link') || getTag('guid');\n      const pubDate = getTag('pubDate');\n      const desc = getTag('description').replace(/<[^>]+>/g, '').substring(0, 500);\n      if (!title && !link) continue;\n      items.push({ json: { title, description: desc, link, pubDate, isoDate: pubDate || new Date().toISOString() }});\n    }\n  }\n} catch(e) {\n  console.error('Swiss RSS parse error:', e.message);\n}\nreturn items.length ? items : [{ json: { _empty: true, source_name: 'Swiss Federal Tax Admin' } }];\n"
+      },
+      "id": "25afc64c-054d-4949-b8d8-88dd2005fd4b",
+      "name": "HTML Extract Swiss",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3008,
+        2080
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = [];\ntry {\n  const allInput = $input.all();\n  for (const inp of allInput) {\n    const item = inp.json;\n    if (item._empty) {\n      items.push({ json: item });\n      continue;\n    }\n    items.push({ json: {\n      title:       item.title || '',\n      description: item.description || '',\n      link:        item.link || '',\n      pubDate:     item.pubDate || '',\n      isoDate:     item.isoDate || item.pubDate || new Date().toISOString(),\n      source_name: 'Swiss Federal Tax Admin'\n    }});\n  }\n} catch(e) {\n  console.error('Swiss tag error:', e.message);\n}\nreturn items.length ? items : [{ json: { _empty: true, source_name: 'Swiss Federal Tax Admin' } }];\n"
+      },
+      "id": "5d836b05-ca69-40ed-b6fc-7ad8c1bdc8ff",
+      "name": "Code Tag Swiss",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3232,
+        2080
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "915469a7-b4e1-4258-bcc0-1ca141da7dbd",
+      "name": "Merge YT RSS",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3008,
+        848
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "cecb696a-ec68-4e18-9d1a-b449256522db",
+      "name": "Merge Add BMF AT",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3232,
+        944
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e5e8ce94-9cb1-4cfc-8904-94c92e80aaa6",
+      "name": "Merge All Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        3456,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "link",
+        "options": {}
+      },
+      "id": "a0a23ac0-cc17-4145-8fca-f923952e2b67",
+      "name": "Deduplication",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 1,
+      "position": [
+        3904,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst allItems = $input.all();\nconst today = new Date().toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});\nconst dayName = new Date().toLocaleDateString('en-US', {weekday:'long'});\n\n// Group by source_name\nconst groups = {};\nfor (const item of allItems) {\n  const src = item.json.source_name || item.json.source || 'Other';\n  if (!groups[src]) groups[src] = [];\n  groups[src].push(item.json);\n}\n\n// Source icons & colors\nconst sourceConfig = {\n  'YouTube':                 { icon: '▶', color: '#FF0000', bg: '#FFF5F5' },\n  'Swiss Federal Tax Admin': { icon: '🇨🇭', color: '#D52B1E', bg: '#FFF8F7' },\n  'BMF Germany (Tax)':       { icon: '🇩🇪', color: '#000000', bg: '#F8F8F8' },\n  'BMF Germany (News)':      { icon: '🇩🇪', color: '#DD0000', bg: '#FFF8F7' },\n  'ORF Austria News':        { icon: '🇦🇹', color: '#C8102E', bg: '#FFF8F7' },\n  'Sovereign Man':           { icon: '🌍', color: '#2D5F2D', bg: '#F5FAF5' },\n  'Expat Network':           { icon: '✈️', color: '#1E6B8A', bg: '#F5FAFD' },\n  'IMI Daily':               { icon: '🏛', color: '#4A3B8F', bg: '#F8F5FF' },\n  'Expat News':              { icon: '📰', color: '#B8860B', bg: '#FFFDF5' },\n  'Offshore Citizen':        { icon: '⚓', color: '#1B4D6E', bg: '#F5F9FC' },\n  'BMF Germany (Public Finance)': { icon: '🇩🇪', color: '#CC9900', bg: '#FFFDF5' },\n  'BMF Germany (Intl Finance)':   { icon: '🇩🇪', color: '#336699', bg: '#F5F8FC' },\n};\nconst defaultConfig = { icon: '📄', color: '#555555', bg: '#F8F8F8' };\n\n// Sort: YouTube first, then by count\nconst sortedSources = Object.keys(groups).sort((a, b) => {\n  if (a === 'YouTube') return -1;\n  if (b === 'YouTube') return 1;\n  return groups[b].length - groups[a].length;\n});\n\nconst sourceCount = sortedSources.length;\nconst totalCount = allItems.length;\n\n// Source chips\nlet sourceChips = '';\nfor (const src of sortedSources) {\n  const cfg = sourceConfig[src] || defaultConfig;\n  sourceChips += '<span style=\"display:inline-block;padding:3px 10px;margin:2px 4px 2px 0;background:rgba(255,255,255,0.15);border-radius:12px;font-size:11px;color:#fff;\">' + cfg.icon + ' ' + src + ' (' + groups[src].length + ')</span>';\n}\n\n// Helper: format date as relative time\nfunction formatAge(isoStr) {\n  if (!isoStr) return '';\n  try {\n    const dt = new Date(isoStr);\n    const diffMs = Date.now() - dt.getTime();\n    const hours = Math.floor(diffMs / 3600000);\n    const mins = Math.floor(diffMs / 60000);\n    if (mins < 60) return mins + 'm ago';\n    if (hours < 24) return hours + 'h ago';\n    return Math.floor(hours / 24) + 'd ago';\n  } catch(e) { return ''; }\n}\n\nfunction formatDate(isoStr) {\n  if (!isoStr) return '';\n  try {\n    const dt = new Date(isoStr);\n    return dt.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) + ' ' + dt.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', hour12:false});\n  } catch(e) { return ''; }\n}\n\n// Build sections\nlet articleSections = '';\nfor (const src of sortedSources) {\n  const cfg = sourceConfig[src] || defaultConfig;\n  const articles = groups[src];\n  const isYouTube = (src === 'YouTube');\n\n  articleSections += '<div style=\"margin-bottom:32px;\">';\n  articleSections += '<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td style=\"padding:10px 16px;background:' + cfg.color + ';border-radius:6px;\"><span style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:bold;color:#fff;letter-spacing:0.5px;\">' + cfg.icon + '&nbsp; ' + src + '</span><span style=\"float:right;font-size:12px;color:rgba(255,255,255,0.7);\">' + articles.length + ' item' + (articles.length !== 1 ? 's' : '') + '</span></td></tr></table>';\n\n  for (const art of articles) {\n    const title = Array.isArray(art.title) ? (art.title[0] || 'Untitled') : (art.title || 'Untitled');\n    const pubDate = art.isoDate || art.pubDate || '';\n    const age = formatAge(pubDate);\n    const fullDate = formatDate(pubDate);\n\n    // Bullet points\n    const rawBullets = art.summary_bullets || '';\n    const bulletLines = rawBullets.split(/\\n/).map(b => b.trim()).filter(b => b.length > 0).map(b => b.replace(/^[•\\-\\*]\\s*/, ''));\n    let bulletHtml = '';\n    if (bulletLines.length > 0) {\n      bulletHtml = bulletLines.map(b =>\n        '<tr><td style=\"padding:0 0 4px 0;vertical-align:top;width:16px;color:' + cfg.color + ';font-size:14px;\">●</td><td style=\"padding:0 0 4px 6px;font-family:Arial,sans-serif;font-size:13px;color:#444;line-height:1.5;\">' + b + '</td></tr>'\n      ).join('');\n      bulletHtml = '<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:8px 0 12px 4px;\">' + bulletHtml + '</table>';\n    }\n\n    if (isYouTube) {\n      // YouTube-specific card with channel, date, thumbnail-style layout\n      const channel = art.channel || 'Unknown Channel';\n      const videoId = (art.link || '').split('v=')[1] || '';\n      const thumbUrl = videoId ? 'https://img.youtube.com/vi/' + videoId + '/mqdefault.jpg' : '';\n\n      articleSections += '<div style=\"margin:12px 0;padding:0;background:' + cfg.bg + ';border-radius:8px;border:1px solid #eee;overflow:hidden;\">';\n      \n      // Top: thumbnail + title side by side\n      articleSections += '<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr>';\n      if (thumbUrl) {\n        articleSections += '<td style=\"width:140px;vertical-align:top;\"><a href=\"' + (art.link || '#') + '\"><img src=\"' + thumbUrl + '\" width=\"140\" height=\"79\" style=\"display:block;border-radius:8px 0 0 0;object-fit:cover;\" alt=\"\"/></a></td>';\n      }\n      articleSections += '<td style=\"vertical-align:top;padding:12px 14px;\">';\n      articleSections += '<a href=\"' + (art.link || '#') + '\" style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:600;color:#1a1a1a;text-decoration:none;line-height:1.3;display:block;\">' + title + '</a>';\n      articleSections += '<div style=\"margin-top:6px;\">';\n      articleSections += '<span style=\"display:inline-block;padding:2px 8px;background:#f0f0f0;border-radius:10px;font-size:11px;color:#666;\">📺 ' + channel + '</span>';\n      if (age) {\n        articleSections += ' <span style=\"display:inline-block;padding:2px 8px;background:#e8f5e9;border-radius:10px;font-size:11px;color:#2e7d32;\">🕐 ' + age + '</span>';\n      }\n      articleSections += '</div>';\n      articleSections += '</td></tr></table>';\n\n      // Bottom: bullets + date + link\n      articleSections += '<div style=\"padding:4px 14px 12px;\">';\n      articleSections += bulletHtml;\n      articleSections += '<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr>';\n      articleSections += '<td style=\"font-size:11px;color:#999;\">' + fullDate + '</td>';\n      articleSections += '<td style=\"text-align:right;\"><a href=\"' + (art.link || '#') + '\" style=\"font-family:Arial,sans-serif;font-size:12px;color:#FF0000;text-decoration:none;font-weight:500;\">Watch on YouTube →</a></td>';\n      articleSections += '</tr></table>';\n      articleSections += '</div></div>';\n\n    } else {\n      // Standard article card for RSS sources\n      articleSections += '<div style=\"margin:12px 0;padding:14px 16px;background:' + cfg.bg + ';border-radius:8px;border:1px solid #eee;\">';\n      articleSections += '<a href=\"' + (art.link || '#') + '\" style=\"font-family:Arial,sans-serif;font-size:14px;font-weight:600;color:#1a1a1a;text-decoration:none;line-height:1.4;\">' + title + '</a>';\n      if (age || fullDate) {\n        articleSections += '<div style=\"margin-top:4px;\"><span style=\"display:inline-block;padding:2px 8px;background:#e8f5e9;border-radius:10px;font-size:11px;color:#2e7d32;\">🕐 ' + (age || fullDate) + '</span></div>';\n      }\n      articleSections += bulletHtml;\n      articleSections += '<a href=\"' + (art.link || '#') + '\" style=\"font-family:Arial,sans-serif;font-size:12px;color:' + cfg.color + ';text-decoration:none;font-weight:500;\">Read more →</a>';\n      articleSections += '</div>';\n    }\n  }\n  articleSections += '</div>';\n}\n\nconst htmlBody = '<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"></head><body style=\"margin:0;padding:0;background:#f0f2f5;\"><div style=\"max-width:640px;margin:0 auto;font-family:Arial,sans-serif;\">' +\n  '<div style=\"background:linear-gradient(135deg,#0f2b46 0%,#1a4a7a 100%);padding:28px 28px 20px;\">' +\n    '<table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tr><td>' +\n      '<div style=\"font-size:24px;font-weight:bold;color:#fff;margin-bottom:4px;\">📋 Daily Digest</div>' +\n      '<div style=\"font-size:13px;color:#8bb8e0;margin-bottom:12px;\">' + dayName + ', ' + today + ' &nbsp;·&nbsp; Tax & Migration Intelligence</div>' +\n    '</td><td style=\"text-align:right;vertical-align:top;\">' +\n      '<div style=\"background:rgba(255,255,255,0.15);padding:8px 14px;border-radius:8px;display:inline-block;\">' +\n        '<div style=\"font-size:24px;font-weight:bold;color:#fff;text-align:center;\">' + totalCount + '</div>' +\n        '<div style=\"font-size:10px;color:#8bb8e0;text-transform:uppercase;letter-spacing:1px;\">Updates</div>' +\n      '</div>' +\n    '</td></tr></table>' +\n    '<div style=\"margin-top:8px;\">' + sourceChips + '</div>' +\n  '</div>' +\n  '<div style=\"background:#ffffff;padding:24px 28px 16px;\">' +\n    (articleSections || '<p style=\"color:#666;font-size:14px;text-align:center;padding:40px 0;\">No updates matched today.</p>') +\n  '</div>' +\n  '<div style=\"padding:20px 28px;text-align:center;\">' +\n    '<div style=\"font-size:11px;color:#999;margin-bottom:8px;\">Auto-generated by n8n · ' + sourceCount + ' sources · ' + totalCount + ' articles curated by AI</div>' +\n    '<div style=\"font-size:11px;color:#bbb;\">Unsubscribe anytime</div>' +\n  '</div>' +\n'</div></body></html>';\n\nreturn [{ json: {\n  htmlBody,\n  subject: 'Daily Digest — ' + today + ' | ' + totalCount + ' Updates',\n  itemCount: totalCount\n}}];\n"
+      },
+      "id": "f68a011e-1a19-46a0-8a82-2bfa3516f60e",
+      "name": "Code Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5504,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "khushhallatif.hm@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "0caccd0f-8584-40ef-8d2d-1c3fb8b23756",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        5728,
+        944
+      ],
+      "webhookId": "a75cb3ff-5305-4451-a48d-d5a72c4947a8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0A1o8iBZ2ACgxxEP",
+          "name": "Gmail account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sanitize + Date Filter — replaces IF Recent Items + old Sanitize\nconst items = [];\nconst cutoff = Date.now() - (24 * 3600000); // 24 hours ago\n\nfor (const item of $input.all()) {\n  const j = item.json;\n  \n  // Skip empty marker items\n  if (j._empty) continue;\n  \n  // Ensure title is a string\n  let title = j.title;\n  if (Array.isArray(title)) title = title[0] || '';\n  title = String(title || '').trim();\n  \n  // Ensure link is a string\n  let link = j.link;\n  if (Array.isArray(link)) link = link[0] || '';\n  link = String(link || '').trim();\n  \n  // Skip items with no link AND no title\n  if (!link && !title) continue;\n  \n  // Ensure description is a string\n  let description = j.description || j.contentSnippet || j.content || '';\n  if (Array.isArray(description)) description = description[0] || '';\n  description = String(description || '').trim();\n  \n  // Parse date — check isoDate, pubDate, or skip if no date at all\n  let itemDate = null;\n  const dateStr = j.isoDate || j.pubDate || '';\n  if (dateStr) {\n    try { itemDate = new Date(dateStr).getTime(); } catch(e) {}\n  }\n  \n  // Date filter: keep if within 72h OR if no date available (don't discard undated items)\n  if (itemDate && itemDate < cutoff) continue;\n  \n  items.push({ json: {\n    title: title || 'Untitled',\n    link: link || '',\n    description: description.substring(0, 500),\n    source_name: j.source_name || 'Unknown',\n    isoDate: j.isoDate || j.pubDate || new Date().toISOString(),\n    pubDate: j.pubDate || j.isoDate || '',\n    channel: j.channel || '',\n    Category: j.Category || '',\n    Keyword: j.Keyword || ''\n  }});\n}\n\nconsole.log('Sanitize: ' + items.length + ' items passed (from ' + $input.all().length + ')');\nreturn items;\n"
+      },
+      "id": "sanitize-items-001",
+      "name": "Sanitize Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3680,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build ONE prompt with ALL items for filtering\nconst allItems = $input.all().map(i => ({\n  title: (i.json.title || '').substring(0, 120),\n  link: i.json.link || '',\n  source: i.json.source_name || '',\n  description: (i.json.description || '').substring(0, 150)\n}));\n\nconst prompt = `You are a strict content filter for a DACH tax & migration news digest.\n\nKEEP: government announcements, visa/residency/passport updates, tax law changes, tax treaties, migration policy, citizenship-by-investment, non-dom taxation, double taxation agreements.\nREJECT: listicles, marketing, opinion without policy, evergreen, duplicates.\n\n${allItems.length} items to evaluate:\n${JSON.stringify(allItems)}\n\nReturn ONLY a raw JSON array (NO markdown, NO backticks, NO explanation).\nEach element: {\"keep\": true/false, \"title\": \"...\", \"link\": \"...\", \"source\": \"...\", \"reason\": \"max 10 words\"}`;\n\nreturn [{ json: { chatInput: prompt, _allItems: $input.all().map(i => i.json) } }];\n"
+      },
+      "id": "prep-all-001",
+      "name": "Prep Filter Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI filter response → kept items → build summary prompt\nconst raw = $input.first().json;\nconst text = raw.text || raw.response || '';\n\n// Get original items from Prep Filter Prompt\nlet originals = [];\ntry { originals = $('Prep Filter Prompt').first().json._allItems || []; } catch(e) {}\n\nlet keptItems = [];\ntry {\n  let jsonStr = text;\n  const startIdx = jsonStr.indexOf('[');\n  if (startIdx === -1) throw new Error('No [ found');\n  \n  jsonStr = jsonStr.substring(startIdx);\n  \n  // Handle truncated response — find last complete object and close array\n  let endIdx = jsonStr.lastIndexOf(']');\n  if (endIdx === -1) {\n    // Response was truncated — find last complete JSON object\n    const lastBrace = jsonStr.lastIndexOf('}');\n    if (lastBrace > 0) {\n      jsonStr = jsonStr.substring(0, lastBrace + 1) + ']';\n    } else {\n      throw new Error('No complete objects found');\n    }\n  } else {\n    jsonStr = jsonStr.substring(0, endIdx + 1);\n  }\n  \n  // Clean up any trailing commas before ]\n  jsonStr = jsonStr.replace(/,\\s*\\]$/, ']');\n  \n  const parsed = JSON.parse(jsonStr);\n  \n  for (const item of parsed) {\n    if (item.keep === true) {\n      const orig = originals.find(o => o.link === item.link) || {};\n      keptItems.push({\n    title: item.title || orig.title || 'Untitled',\n    link: item.link || orig.link || '',\n    source_name: item.source || orig.source_name || '',\n    description: orig.description || '',\n    channel: orig.channel || '',\n    Category: orig.Category || '',\n    Keyword: orig.Keyword || '',\n    pubDate: orig.pubDate || orig.isoDate || '',\n    isoDate: orig.isoDate || orig.pubDate || '',\n    filter_reason: item.reason || ''\n});\n    }\n  }\n} catch(e) {\n  console.log('Filter parse error: ' + e.message);\n  // Fallback: keep all originals\n  keptItems = originals.map(o => ({...o, filter_reason: 'parse failed'}));\n}\n\nif (keptItems.length === 0) {\n  return [{ json: { \n    chatInput: 'Say: No relevant items found today.',\n    _keptItems: [],\n    _noResults: true\n  }}];\n}\n\n// Build summary prompt for ALL kept items in one call\nconst summaryData = keptItems.map((item, i) => ({\n  id: i,\n  title: item.title,\n  source: item.source_name,\n  description: (item.description || '').substring(0, 250)\n}));\n\nconst prompt = 'For each item below, write 2-3 bullet points. Each bullet: factual, max 20 words, starts with action verb. No marketing language.\\n\\nReturn ONLY a JSON array: [{\"id\": 0, \"bullets\": \"• point1\\\\n• point2\"}, ...]\\nNo markdown fences.\\n\\nItems:\\n' + JSON.stringify(summaryData);\n\nreturn [{ json: { chatInput: prompt, _keptItems: keptItems } }];"
+      },
+      "id": "parse-prep-summary-001",
+      "name": "Parse & Prep Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4704,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse summary response and merge with kept items\nconst raw = $input.first().json;\nconst text = raw.text || raw.response || '';\nconst keptItems = $('Parse & Prep Summary').first().json._keptItems || [];\n\nif ($('Parse & Prep Summary').first().json._noResults) {\n  return [{ json: {\n    title: 'No items matched today',\n    link: '',\n    source_name: 'System',\n    summary_bullets: '• No relevant tax or migration updates found today.'\n  }}];\n}\n\n// Parse the summary JSON\nlet summaries = {};\ntry {\n  const startIdx = text.indexOf('[');\n  const endIdx = text.lastIndexOf(']');\n  if (startIdx >= 0 && endIdx > startIdx) {\n    const parsed = JSON.parse(text.substring(startIdx, endIdx + 1));\n    for (const s of parsed) {\n      summaries[s.id] = s.bullets || '• Summary unavailable.';\n    }\n  }\n} catch(e) {\n  console.log('Summary parse error: ' + e.message);\n}\n\n// Build final items\nconst finalItems = keptItems.map((item, i) => ({\n  json: {\n    ...item,\n    summary_bullets: summaries[i] || '• Summary unavailable.'\n  }\n}));\n\nreturn finalItems.length ? finalItems : [{ json: {\n  title: 'No items',\n  source_name: 'System', \n  summary_bullets: '• No items survived filtering.'\n}}];\n"
+      },
+      "id": "merge-summaries-001",
+      "name": "Merge Summaries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convert Language names to ISO 639-1 codes and clean keywords\nconst langMap = {\n  'german': 'de', 'deutsch': 'de',\n  'english': 'en', 'englisch': 'en',\n  'french': 'fr', 'französisch': 'fr',\n  'italian': 'it', 'italienisch': 'it',\n  'spanish': 'es', 'spanisch': 'es',\n  'portuguese': 'pt',\n  'dutch': 'nl',\n  'russian': 'ru',\n  'chinese': 'zh',\n  'japanese': 'ja',\n  'arabic': 'ar'\n};\n\nconst items = [];\nfor (const input of $input.all()) {\n  const item = input.json;\n  const lang = (item.Language || 'en').toLowerCase().trim();\n  const isoLang = langMap[lang] || lang.substring(0, 2);\n  \n  // Clean keyword: take first part before / if too long\n  let keyword = (item.Keyword || '').trim();\n  // For YouTube, use the first term if there's a slash separator\n  // \"Außensteuergesetz / AStG\" → \"Außensteuergesetz AStG\"\n  keyword = keyword.replace(/\\s*\\/\\s*/g, ' ');\n  \n  items.push({ json: {\n    ...item,\n    Language: isoLang,\n    Keyword: keyword,\n    OriginalLanguage: item.Language,\n    OriginalKeyword: item.Keyword\n  }});\n}\nreturn items;\n"
+      },
+      "id": "prep-yt-keywords-001",
+      "name": "Prep YT Keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        1696
+      ]
+    },
+    {
+      "parameters": {
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        4928,
+        1040
+      ],
+      "id": "llm-summary-single",
+      "name": "Summary"
+    },
+    {
+      "parameters": {
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        4352,
+        1040
+      ],
+      "id": "llm-filter-single",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract individual articles for Google Sheets archive\nconst today = new Date().toISOString().split('T')[0];\nconst timestamp = new Date().toISOString();\nconst emailData = $input.first().json;\n\n// Get individual items from Merge Summaries\nlet articles = [];\ntry {\n  articles = $('Merge Summaries').all().map(i => i.json);\n} catch(e) {\n  console.log('Could not get items from Merge Summaries: ' + e.message);\n}\n\nif (articles.length === 0) {\n  return [{ json: {\n    Date: today,\n    Timestamp: timestamp,\n    Source: 'System',\n    Channel: '',\n    Title: 'No items matched',\n    Summary: 'No relevant updates found today.',\n    Link: '',\n    Subject: emailData.subject || ''\n  }}];\n}\n\nreturn articles.map(art => ({\n  json: {\n    Date: today,\n    Timestamp: timestamp,\n    Source: art.source_name || art.source || '',\n    Channel: art.channel || '',\n    Title: art.title || '',\n    Summary: (art.summary_bullets || '').replace(/\\n/g, ' | '),\n    Link: art.link || '',\n    Subject: emailData.subject || ''\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5728,
+        1136
+      ],
+      "id": "e63bc1c8-c99e-469d-ac1e-75a0328a60ef",
+      "name": "Code build Google Sheet"
+    },
+    {
+      "parameters": {
+        "jsCode": "// YouTube Search All — processes every keyword in one go\nconst keywords = $input.all().map(i => i.json);\nconst API_KEY = 'AIzaSyCeR6238eX0Ev50EgYg2lEgo-xFQZtON6w';\nconst since = new Date(Date.now() - 24 * 3600000).toISOString();\nconst allVideos = [];\n\nfor (const row of keywords) {\n  try {\n    const response = await this.helpers.httpRequest({\n      method: 'GET',\n      url: 'https://www.googleapis.com/youtube/v3/search',\n      qs: {\n        part: 'snippet',\n        q: row.Keyword,\n        type: 'video',\n        publishedAfter: since,\n        maxResults: 5,\n        relevanceLanguage: row.Language,\n        key: API_KEY\n      },\n      json: true,\n      timeout: 15000\n    });\n\n    const videos = response.items || [];\n    for (const video of videos) {\n      const vid = video.id?.videoId;\n      if (!vid) continue;\n      allVideos.push({\n        title: video.snippet?.title || '',\n        description: video.snippet?.description || '',\n        link: 'https://www.youtube.com/watch?v=' + vid,\n        pubDate: video.snippet?.publishedAt || '',\n        isoDate: video.snippet?.publishedAt || '',\n        channel: video.snippet?.channelTitle || '',\n        Category: row.Category || '',\n        Language: row.OriginalLanguage || row.Language || '',\n        Keyword: row.OriginalKeyword || row.Keyword || '',\n        source_name: 'YouTube'\n      });\n    }\n  } catch(e) {\n    console.log('YT error for \"' + row.Keyword + '\": ' + e.message);\n  }\n\n  // Rate limit: 500ms between calls\n  await new Promise(r => setTimeout(r, 500));\n}\n\nconsole.log('YouTube: found ' + allVideos.length + ' videos from ' + keywords.length + ' keywords');\n\nif (allVideos.length === 0) {\n  return [{ json: { _empty: true, source_name: 'YouTube' } }];\n}\n\nreturn allVideos.map(v => ({ json: v }));\n"
+      },
+      "id": "yt-search-all-001",
+      "name": "YouTube Search All",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2784,
+        1696
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        4432,
+        1264
+      ],
+      "id": "17031a71-1ab0-409c-94de-01ac67565040",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "b9kkV6L7Vvb5qfiw",
+          "name": "OpenAi account 6"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.bundesfinanzministerium.de/SiteGlobals/Functions/RSSFeed/DE/Oeffentliche_Finanzen/RSSOeffentliche_Finanzen.xml",
+        "options": {}
+      },
+      "id": "rss-bmf-pubfin-001",
+      "name": "RSS BMF Public Finance",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        992,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'BMF Germany (Public Finance)'\n  }\n}));\n"
+      },
+      "id": "tag-bmf-pubfin-001",
+      "name": "Tag Source BMF PubFin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.bundesfinanzministerium.de/SiteGlobals/Functions/RSSFeed/DE/Internationales_Finanzmarkt/RSSInternationales_Finanzmarkt.xml",
+        "options": {}
+      },
+      "id": "rss-bmf-intlfin-001",
+      "name": "RSS BMF Intl Finance",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        1216,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tag source and pass through all fields\nreturn $input.all().map(item => ({\n  json: {\n    ...item.json,\n    source_name: 'BMF Germany (Intl Finance)'\n  }\n}));\n"
+      },
+      "id": "tag-bmf-intlfin-001",
+      "name": "Tag Source BMF IntlFin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -16
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "merge-rss-acc-7-001",
+      "name": "Merge RSS Acc 7",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1440,
+        368
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "merge-rss-acc-8-001",
+      "name": "Merge RSS Acc 8",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1664,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0",
+          "mode": "list",
+          "cachedResultName": "youtube_keywords",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1178565790,
+          "mode": "list",
+          "cachedResultName": "Digest Archive",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_rOuNn23Bm1KWgZwrF1I-4QTFm-KS1rJJwgxl1UUwC0/edit#gid=1178565790"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $json.Date }}",
+            "Timestamp": "={{ $json.Timestamp }}",
+            "Source": "={{ $json.Source }}",
+            "Summary": "={{ $json.Summary }}",
+            "Link": "={{ $json.Link }}",
+            "Subject": "={{ $json.Subject }}",
+            "Channel Name": "={{ $json.Channel }}",
+            "Title": "={{ $json.Title }}"
+          },
+          "matchingColumns": [
+            "Title"
+          ],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Channel Name",
+              "displayName": "Channel Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        5936,
+        1136
+      ],
+      "id": "7af1a487-3000-461d-9941-569b49a093db",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZcaZhfgsbjPA5m7b",
+          "name": "Google Sheets account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "RSS BMF Tax": {
+      "main": [
+        [
+          {
+            "node": "Tag Source BMF Tax",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS BMF International": {
+      "main": [
+        [
+          {
+            "node": "Tag Source BMF International",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Nomad Capitalist": {
+      "main": [
+        [
+          {
+            "node": "Tag Source Nomad Capitalist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Sovereign Man": {
+      "main": [
+        [
+          {
+            "node": "Tag Source Sovereign Man",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS iAmExpat": {
+      "main": [
+        [
+          {
+            "node": "Tag Source iAmExpat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS IMI Daily": {
+      "main": [
+        [
+          {
+            "node": "Tag Source IMI Daily",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Expat News": {
+      "main": [
+        [
+          {
+            "node": "Tag Source Expat News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source BMF Tax": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS 1-2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source BMF International": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS 1-2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS 1-2": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source Nomad Capitalist": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 2": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source Sovereign Man": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 3": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source iAmExpat": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 4",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 4": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source IMI Daily": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 5",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 5": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source Expat News": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 6",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS BMF Tax",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS BMF International",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Nomad Capitalist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Sovereign Man",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS iAmExpat",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS IMI Daily",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Expat News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Sheets Keywords",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP BMF Austria",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Swiss EFD",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS BMF Public Finance",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS BMF Intl Finance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Keywords": {
+      "main": [
+        [
+          {
+            "node": "Prep YT Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP BMF Austria": {
+      "main": [
+        [
+          {
+            "node": "Code Tag BMF Austria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Tag BMF Austria": {
+      "main": [
+        [
+          {
+            "node": "Merge Add BMF AT",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Swiss EFD": {
+      "main": [
+        [
+          {
+            "node": "HTML Extract Swiss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML Extract Swiss": {
+      "main": [
+        [
+          {
+            "node": "Code Tag Swiss",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Tag Swiss": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 6": {
+      "main": [
+        [
+          {
+            "node": "Merge YT RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge YT RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge Add BMF AT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Add BMF AT": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Sources": {
+      "main": [
+        [
+          {
+            "node": "Sanitize Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplication": {
+      "main": [
+        [
+          {
+            "node": "Prep Filter Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Build Email": {
+      "main": [
+        [
+          {
+            "node": "Code build Google Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize Items": {
+      "main": [
+        [
+          {
+            "node": "Deduplication",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Prep Summary": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Summaries": {
+      "main": [
+        [
+          {
+            "node": "Code Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Filter Prompt": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep YT Keywords": {
+      "main": [
+        [
+          {
+            "node": "YouTube Search All",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Merge Summaries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Parse & Prep Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code build Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Search All": {
+      "main": [
+        [
+          {
+            "node": "Merge YT RSS",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Filter",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS BMF Public Finance": {
+      "main": [
+        [
+          {
+            "node": "Tag Source BMF PubFin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS BMF Intl Finance": {
+      "main": [
+        [
+          {
+            "node": "Tag Source BMF IntlFin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source BMF PubFin": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 7",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 7": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Source BMF IntlFin": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 8",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge RSS Acc 8": {
+      "main": [
+        [
+          {
+            "node": "Merge RSS Acc 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "dc0aad11-9502-4685-92bc-9adeb8e3a251",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ff599e3b15f80d16378c319855e91390d7b207ce2e766488fde145055101d254"
+  },
+  "id": "YWgvIuuXJ9Rko9I8",
+  "tags": []
+}
