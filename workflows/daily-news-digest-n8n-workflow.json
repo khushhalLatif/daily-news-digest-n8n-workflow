@@ -323,7 +323,7 @@
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
-          "id": "ZcaZhfgsbjPA5m7b",
+          "id": "",
           "name": "Google Sheets account 3"
         }
       }
@@ -486,7 +486,7 @@
       "webhookId": "a75cb3ff-5305-4451-a48d-d5a72c4947a8",
       "credentials": {
         "gmailOAuth2": {
-          "id": "0A1o8iBZ2ACgxxEP",
+          "id": "",
           "name": "Gmail account 4"
         }
       }
@@ -597,7 +597,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// YouTube Search All — processes every keyword in one go\nconst keywords = $input.all().map(i => i.json);\nconst API_KEY = 'AIzaSyCeR6238eX0Ev50EgYg2lEgo-xFQZtON6w';\nconst since = new Date(Date.now() - 24 * 3600000).toISOString();\nconst allVideos = [];\n\nfor (const row of keywords) {\n  try {\n    const response = await this.helpers.httpRequest({\n      method: 'GET',\n      url: 'https://www.googleapis.com/youtube/v3/search',\n      qs: {\n        part: 'snippet',\n        q: row.Keyword,\n        type: 'video',\n        publishedAfter: since,\n        maxResults: 5,\n        relevanceLanguage: row.Language,\n        key: API_KEY\n      },\n      json: true,\n      timeout: 15000\n    });\n\n    const videos = response.items || [];\n    for (const video of videos) {\n      const vid = video.id?.videoId;\n      if (!vid) continue;\n      allVideos.push({\n        title: video.snippet?.title || '',\n        description: video.snippet?.description || '',\n        link: 'https://www.youtube.com/watch?v=' + vid,\n        pubDate: video.snippet?.publishedAt || '',\n        isoDate: video.snippet?.publishedAt || '',\n        channel: video.snippet?.channelTitle || '',\n        Category: row.Category || '',\n        Language: row.OriginalLanguage || row.Language || '',\n        Keyword: row.OriginalKeyword || row.Keyword || '',\n        source_name: 'YouTube'\n      });\n    }\n  } catch(e) {\n    console.log('YT error for \"' + row.Keyword + '\": ' + e.message);\n  }\n\n  // Rate limit: 500ms between calls\n  await new Promise(r => setTimeout(r, 500));\n}\n\nconsole.log('YouTube: found ' + allVideos.length + ' videos from ' + keywords.length + ' keywords');\n\nif (allVideos.length === 0) {\n  return [{ json: { _empty: true, source_name: 'YouTube' } }];\n}\n\nreturn allVideos.map(v => ({ json: v }));\n"
+        "jsCode": "// YouTube Search All — processes every keyword in one go\nconst keywords = $input.all().map(i => i.json);\nconst API_KEY = 'YOUR_API_KEY';\nconst since = new Date(Date.now() - 24 * 3600000).toISOString();\nconst allVideos = [];\n\nfor (const row of keywords) {\n  try {\n    const response = await this.helpers.httpRequest({\n      method: 'GET',\n      url: 'https://www.googleapis.com/youtube/v3/search',\n      qs: {\n        part: 'snippet',\n        q: row.Keyword,\n        type: 'video',\n        publishedAfter: since,\n        maxResults: 5,\n        relevanceLanguage: row.Language,\n        key: API_KEY\n      },\n      json: true,\n      timeout: 15000\n    });\n\n    const videos = response.items || [];\n    for (const video of videos) {\n      const vid = video.id?.videoId;\n      if (!vid) continue;\n      allVideos.push({\n        title: video.snippet?.title || '',\n        description: video.snippet?.description || '',\n        link: 'https://www.youtube.com/watch?v=' + vid,\n        pubDate: video.snippet?.publishedAt || '',\n        isoDate: video.snippet?.publishedAt || '',\n        channel: video.snippet?.channelTitle || '',\n        Category: row.Category || '',\n        Language: row.OriginalLanguage || row.Language || '',\n        Keyword: row.OriginalKeyword || row.Keyword || '',\n        source_name: 'YouTube'\n      });\n    }\n  } catch(e) {\n    console.log('YT error for \"' + row.Keyword + '\": ' + e.message);\n  }\n\n  // Rate limit: 500ms between calls\n  await new Promise(r => setTimeout(r, 500));\n}\n\nconsole.log('YouTube: found ' + allVideos.length + ' videos from ' + keywords.length + ' keywords');\n\nif (allVideos.length === 0) {\n  return [{ json: { _empty: true, source_name: 'YouTube' } }];\n}\n\nreturn allVideos.map(v => ({ json: v }));\n"
       },
       "id": "yt-search-all-001",
       "name": "YouTube Search All",
@@ -628,7 +628,7 @@
       "name": "OpenAI Chat Model",
       "credentials": {
         "openAiApi": {
-          "id": "b9kkV6L7Vvb5qfiw",
+          "id": "",
           "name": "OpenAi account 6"
         }
       }
@@ -833,7 +833,7 @@
       "name": "Append or update row in sheet",
       "credentials": {
         "googleSheetsOAuth2Api": {
-          "id": "ZcaZhfgsbjPA5m7b",
+          "id": "",
           "name": "Google Sheets account 3"
         }
       }
